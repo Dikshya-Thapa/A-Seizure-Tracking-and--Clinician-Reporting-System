@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { createSeizure, getSeizures } from "../api/seizures";
+import { getSeizures } from "../api/seizures";
+import db from "../db";
+import { syncPendingSeizures } from "../sync";
+import { useAuth } from "../context/AuthContext";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 
 const TYPES = [
@@ -27,8 +30,14 @@ const formatDuration = (totalSeconds) => {
 const typeLabel = (value) =>
   TYPES.find((t) => t.value === value)?.label || value;
 
+const sortNewestFirst = (a, b) =>
+  new Date(b.startedAt) - new Date(a.startedAt);
+
 export default function Seizures() {
+  const { user } = useAuth();
+  const userId = user?._id || user?.id;
   const isOnline = useOnlineStatus();
+
   const [type, setType] = useState("unknown");
   const [startedAt, setStartedAt] = useState(toLocalInput(new Date()));
   const [minutes, setMinutes] = useState(0);
@@ -37,22 +46,49 @@ export default function Seizures() {
   const [notes, setNotes] = useState("");
 
   const [seizures, setSeizures] = useState([]);
+  const [pending, setPending] = useState([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const loadSeizures = async () => {
+  const loadSeizures = useCallback(async () => {
+    // Entries saved on this device that are not on the server yet
+    const local = await db.pendingSeizures
+      .where("synced")
+      .equals(0)
+      .filter((record) => record.userId === userId)
+      .toArray();
+    setPending(local.sort(sortNewestFirst));
+
     try {
       const data = await getSeizures();
       setSeizures(data.seizures);
+      setError("");
     } catch (err) {
-      setError(err.response?.data?.message || "Could not load seizures");
+      if (navigator.onLine) {
+        setError(err.response?.data?.message || "Could not load seizures");
+      }
     }
-  };
+  }, [userId]);
 
+  // Sync and reload when the page opens and whenever the connection changes
   useEffect(() => {
-    loadSeizures();
-  }, []);
+    let cancelled = false;
+
+    const run = async () => {
+      if (navigator.onLine) {
+        await syncPendingSeizures(userId);
+      }
+      if (!cancelled) {
+        await loadSeizures();
+      }
+    };
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnline, userId, loadSeizures]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -60,7 +96,10 @@ export default function Seizures() {
     setMessage("");
     setBusy(true);
 
-    const payload = {
+    const record = {
+      // Unique id made on the device, so a retry cannot create a duplicate
+      clientId: crypto.randomUUID(),
+      userId,
       type,
       startedAt: new Date(startedAt).toISOString(),
       durationSeconds: Number(minutes || 0) * 60 + Number(seconds || 0),
@@ -69,25 +108,44 @@ export default function Seizures() {
         .map((t) => t.trim())
         .filter(Boolean),
       notes,
-      // Unique id made on the device, used later to avoid duplicates on sync
-      clientId: crypto.randomUUID(),
+      synced: 0,
     };
 
     try {
-      await createSeizure(payload);
-      setMessage("Seizure saved");
+      // Save on the device first, then try to send it
+      await db.pendingSeizures.add(record);
+
       setStartedAt(toLocalInput(new Date()));
       setMinutes(0);
       setSeconds(0);
       setTriggers("");
       setNotes("");
+
+      if (navigator.onLine) {
+        await syncPendingSeizures(userId);
+      }
+
+      const stillPending = await db.pendingSeizures.get(record.clientId);
+      setMessage(
+        stillPending
+          ? "Saved on this device. It will be sent when you are online."
+          : "Seizure saved"
+      );
       await loadSeizures();
     } catch (err) {
-      setError(err.response?.data?.message || "Could not save seizure");
+      setError("Could not save the seizure on this device");
     } finally {
       setBusy(false);
     }
   };
+
+  const renderDetails = (s) => (
+    <>
+      {typeLabel(s.type)}, {formatDuration(s.durationSeconds)}
+      {s.triggers.length > 0 && <> | Triggers: {s.triggers.join(", ")}</>}
+      {s.notes && <> | Notes: {s.notes}</>}
+    </>
+  );
 
   return (
     <div>
@@ -95,7 +153,7 @@ export default function Seizures() {
         <Link to="/dashboard">Back to dashboard</Link>
       </p>
       <h1>Log a seizure</h1>
-            <p>Status: {isOnline ? "Online" : "Offline"}</p>
+      <p>Status: {isOnline ? "Online" : "Offline"}</p>
 
       <form onSubmit={handleSubmit}>
         <div>
@@ -177,17 +235,22 @@ export default function Seizures() {
       {error && <p style={{ color: "red" }}>{error}</p>}
 
       <h2>Your seizures</h2>
-      {seizures.length === 0 ? (
+      {pending.length === 0 && seizures.length === 0 ? (
         <p>No seizures logged yet.</p>
       ) : (
         <ul>
+          {pending.map((s) => (
+            <li key={s.clientId}>
+              <strong>{new Date(s.startedAt).toLocaleString()}</strong>
+              {" - "}
+              {renderDetails(s)} <em>(waiting to sync)</em>
+            </li>
+          ))}
           {seizures.map((s) => (
             <li key={s._id}>
               <strong>{new Date(s.startedAt).toLocaleString()}</strong>
               {" - "}
-              {typeLabel(s.type)}, {formatDuration(s.durationSeconds)}
-              {s.triggers.length > 0 && <> | Triggers: {s.triggers.join(", ")}</>}
-              {s.notes && <> | Notes: {s.notes}</>}
+              {renderDetails(s)}
             </li>
           ))}
         </ul>
