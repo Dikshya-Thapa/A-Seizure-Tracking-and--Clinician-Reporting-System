@@ -4,10 +4,14 @@ import Dexie from "dexie";
 // to the server when the connection is available.
 export const db = new Dexie("SeizureTrackerDB");
 
-// synced: 0 = not yet sent to the server, 1 = saved on the server.
-// clientId is created on the device, so a retry cannot create a duplicate.
 db.version(1).stores({
   pendingSeizures: "clientId, startedAt, synced",
+});
+
+// synced: 0 = waiting to be sent, 2 = rejected by the server.
+// userId keeps one user's offline entries away from another user's account.
+db.version(2).stores({
+  pendingSeizures: "clientId, startedAt, synced, userId",
 });
 
 export default db;
