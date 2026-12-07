@@ -1,5 +1,7 @@
+const mongoose = require("mongoose");
 const Patient = require("../models/Patient");
 const CareRelationship = require("../models/CareRelationship");
+const User = require("../models/User");
 
 // Create a patient profile. The creator gets access straight away.
 exports.createPatient = async (req, res) => {
@@ -51,5 +53,66 @@ exports.getMyPatients = async (req, res) => {
     res.json({ patients });
   } catch (err) {
     res.status(500).json({ message: "Could not load patients" });
+  }
+};
+
+// Invite another user to access a patient. The invite stays pending until accepted.
+exports.inviteUser = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const email = String(req.body.email || "").trim().toLowerCase();
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: "Invalid patient id" });
+    }
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    // Only a user who already has access can invite others
+    const access = await CareRelationship.findOne({
+      patient: id,
+      user: req.user.id,
+      status: "accepted",
+    });
+    if (!access) {
+      return res.status(403).json({ message: "You do not have access to this patient" });
+    }
+
+    const invitee = await User.findOne({ email });
+    if (!invitee) {
+      return res
+        .status(404)
+        .json({ message: "No account found for this email. Ask them to log in once first." });
+    }
+    if (!["patient", "caregiver"].includes(invitee.role)) {
+      return res.status(400).json({ message: "This user cannot be invited" });
+    }
+    if (String(invitee._id) === String(req.user.id)) {
+      return res.status(400).json({ message: "You already have access" });
+    }
+
+    const existing = await CareRelationship.findOne({ patient: id, user: invitee._id });
+    if (existing) {
+      if (existing.status === "revoked") {
+        // Allow inviting again after access was removed
+        existing.status = "pending";
+        existing.invitedBy = req.user.id;
+        await existing.save();
+        return res.json({ relationship: existing });
+      }
+      return res.status(409).json({ message: `Already ${existing.status}` });
+    }
+
+    const relationship = await CareRelationship.create({
+      patient: id,
+      user: invitee._id,
+      status: "pending",
+      invitedBy: req.user.id,
+    });
+
+    res.status(201).json({ relationship });
+  } catch (err) {
+    res.status(500).json({ message: "Could not send invite" });
   }
 };
