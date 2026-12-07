@@ -116,3 +116,47 @@ exports.inviteUser = async (req, res) => {
     res.status(500).json({ message: "Could not send invite" });
   }
 };
+
+// List the pending invitations for the logged-in user
+exports.getInvitations = async (req, res) => {
+  try {
+    const invitations = await CareRelationship.find({
+      user: req.user.id,
+      status: "pending",
+    })
+      .populate("patient", "name dateOfBirth")
+      .populate("invitedBy", "name email");
+
+    res.json({ invitations });
+  } catch (err) {
+    res.status(500).json({ message: "Could not load invitations" });
+  }
+};
+
+// Change the status of an invitation that belongs to the logged-in user
+const respondToInvitation = (newStatus) => async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ message: "Invalid invitation id" });
+    }
+
+    const invitation = await CareRelationship.findOne({
+      _id: id,
+      user: req.user.id,
+      status: "pending",
+    });
+    if (!invitation) {
+      return res.status(404).json({ message: "Invitation not found" });
+    }
+
+    invitation.status = newStatus;
+    await invitation.save();
+    res.json({ relationship: invitation });
+  } catch (err) {
+    res.status(500).json({ message: "Could not update invitation" });
+  }
+};
+
+exports.acceptInvitation = respondToInvitation("accepted");
+exports.declineInvitation = respondToInvitation("revoked");
