@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { createPatient, getPatients } from "../api/patients";
+import {
+  acceptInvitation,
+  createPatient,
+  declineInvitation,
+  getInvitations,
+  getPatients,
+  invitePatientAccess,
+} from "../api/patients";
 import { useAuth } from "../context/AuthContext";
 
 export default function Patients() {
@@ -9,11 +16,17 @@ export default function Patients() {
   const cacheKey = `patients:${userId}`;
 
   const [patients, setPatients] = useState([]);
+  const [invitations, setInvitations] = useState([]);
   const [name, setName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [forSelf, setForSelf] = useState(false);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // Invite form state: which patient is open and the email typed
+  const [invitingId, setInvitingId] = useState(null);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteMessage, setInviteMessage] = useState("");
 
   const today = new Date().toISOString().slice(0, 10);
 
@@ -32,8 +45,18 @@ export default function Patients() {
     }
   };
 
+  const loadInvitations = async () => {
+    try {
+      const { invitations } = await getInvitations();
+      setInvitations(invitations);
+    } catch {
+      setInvitations([]);
+    }
+  };
+
   useEffect(() => {
     loadPatients();
+    loadInvitations();
   }, []);
 
   const handleSubmit = async (e) => {
@@ -58,10 +81,68 @@ export default function Patients() {
     }
   };
 
+  const openInvite = (patientId) => {
+    setInvitingId(patientId === invitingId ? null : patientId);
+    setInviteEmail("");
+    setInviteMessage("");
+  };
+
+  const handleInvite = async (e) => {
+    e.preventDefault();
+    setInviteMessage("");
+    try {
+      await invitePatientAccess(invitingId, inviteEmail);
+      setInviteMessage("Invitation sent");
+      setInviteEmail("");
+    } catch (err) {
+      setInviteMessage(err.response?.data?.message || "Could not send invitation");
+    }
+  };
+
+  const respond = async (id, action) => {
+    setMessage("");
+    try {
+      if (action === "accept") {
+        await acceptInvitation(id);
+        setMessage("Invitation accepted");
+      } else {
+        await declineInvitation(id);
+        setMessage("Invitation declined");
+      }
+      await loadInvitations();
+      await loadPatients();
+    } catch (err) {
+      setMessage(err.response?.data?.message || "Could not update invitation");
+    }
+  };
+
   return (
     <div>
       <Link to="/dashboard">Back to dashboard</Link>
       <h1>Patients</h1>
+
+      {invitations.length > 0 && (
+        <>
+          <h2>Invitations</h2>
+          <ul>
+            {invitations.map((inv) => (
+              <li key={inv._id}>
+                <strong>{inv.patient?.name}</strong>
+                {inv.invitedBy &&
+                  ` | Invited by ${inv.invitedBy.name || inv.invitedBy.email}`}
+                <div className="actions">
+                  <button type="button" onClick={() => respond(inv._id, "accept")}>
+                    Accept
+                  </button>
+                  <button type="button" onClick={() => respond(inv._id, "decline")}>
+                    Decline
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <form onSubmit={handleSubmit}>
         <h2>Add a patient</h2>
@@ -110,6 +191,27 @@ export default function Patients() {
               <strong>{p.name}</strong>
               {p.dateOfBirth &&
                 ` | Born ${new Date(p.dateOfBirth).toLocaleDateString()}`}
+
+              <div className="actions">
+                <button type="button" onClick={() => openInvite(p._id)}>
+                  {invitingId === p._id ? "Close" : "Invite someone"}
+                </button>
+              </div>
+
+              {invitingId === p._id && (
+                <form onSubmit={handleInvite} className="invite-form">
+                  <label htmlFor={`invite-${p._id}`}>Email of the person to invite</label>
+                  <input
+                    id={`invite-${p._id}`}
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    required
+                  />
+                  <button type="submit">Send invitation</button>
+                  {inviteMessage && <p>{inviteMessage}</p>}
+                </form>
+              )}
             </li>
           ))}
         </ul>
