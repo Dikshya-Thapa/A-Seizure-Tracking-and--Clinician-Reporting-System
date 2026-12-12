@@ -14,9 +14,14 @@ export default function Dashboard() {
       <p>Role: {user.role}</p>
 
       {canLogSeizures && (
-        <p>
-          <Link to="/seizures">Log or view seizures</Link>
-        </p>
+        <>
+          <p>
+            <Link to="/patients">Manage patients</Link>
+          </p>
+          <p>
+            <Link to="/seizures">Log or view seizures</Link>
+          </p>
+        </>
       )}
 
       <button onClick={logout}>Log out</button>
