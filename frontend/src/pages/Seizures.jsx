@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ArrowLeft, CircleAlert } from "lucide-react";
 import { db } from "../db";
 import { syncPendingSeizures } from "../sync";
 import { getPatients } from "../api/patients";
 import { getSeizures } from "../api/seizures";
 import { useAuth } from "../context/AuthContext";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import Message from "../components/Message";
 
 const SEIZURE_TYPES = [
   { value: "unknown", label: "Unknown" },
@@ -25,14 +27,41 @@ const toLocalInput = (date) =>
     .toISOString()
     .slice(0, 16);
 
-const describe = (s) => {
-  const mins = Math.floor((s.durationSeconds || 0) / 60);
-  const secs = (s.durationSeconds || 0) % 60;
-  let text = ` - ${typeLabel(s.type)}, ${mins}m ${secs}s`;
-  if (s.triggers?.length) text += ` | Triggers: ${s.triggers.join(", ")}`;
-  if (s.notes) text += ` | Notes: ${s.notes}`;
-  return text;
+// Example: 12 Dec 2026, 6:33 PM
+const formatDateTime = (value) => {
+  const d = new Date(value);
+  const day = d.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const time = d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${day}, ${time}`;
 };
+
+const durationText = (total = 0) =>
+  `${Math.floor(total / 60)}m ${total % 60}s`;
+
+function SeizureItem({ seizure, waiting }) {
+  return (
+    <li className="seizure-card">
+      <div className="row-between">
+        <strong>{formatDateTime(seizure.startedAt)}</strong>
+        {waiting && <span className="badge warning">Waiting to sync</span>}
+      </div>
+      <div>
+        {typeLabel(seizure.type)} · {durationText(seizure.durationSeconds)}
+      </div>
+      {seizure.triggers?.length > 0 && (
+        <div className="muted">Triggers: {seizure.triggers.join(", ")}</div>
+      )}
+      {seizure.notes && <div className="muted">{seizure.notes}</div>}
+    </li>
+  );
+}
 
 export default function Seizures() {
   const { user } = useAuth();
@@ -56,7 +85,9 @@ export default function Seizures() {
   const [seconds, setSeconds] = useState("0");
   const [triggers, setTriggers] = useState("");
   const [notes, setNotes] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(null);
+
+  const show = (kind, text) => setMessage({ type: kind, text });
 
   // Load the patients this user can access. Use the saved copy when offline.
   useEffect(() => {
@@ -124,20 +155,20 @@ export default function Seizures() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setMessage("");
+    setMessage(null);
 
     if (!patientId) {
-      setMessage("Choose a patient first");
+      show("error", "Choose a patient first");
       return;
     }
 
     const started = new Date(startedAt);
     if (Number.isNaN(started.getTime())) {
-      setMessage("Enter a valid start time");
+      show("error", "Enter a valid start time");
       return;
     }
     if (started > new Date()) {
-      setMessage("Start time cannot be in the future");
+      show("error", "Start time cannot be in the future");
       return;
     }
 
@@ -170,11 +201,14 @@ export default function Seizures() {
 
     const left = await db.pendingSeizures.get(clientId);
     if (!left) {
-      setMessage("Seizure saved");
+      show("success", "Seizure saved");
     } else if (left.synced === 2) {
-      setMessage("The server rejected this seizure");
+      show("error", "The server rejected this seizure");
     } else {
-      setMessage("Saved on this device. It will be sent when you are online.");
+      show(
+        "info",
+        "Saved on this device. It will be sent when you are online."
+      );
     }
 
     await refresh();
@@ -189,38 +223,45 @@ export default function Seizures() {
     await refresh();
   };
 
+  const backLink = (
+    <Link to="/dashboard" className="back-link">
+      <ArrowLeft size={16} aria-hidden="true" />
+      Back
+    </Link>
+  );
+
   if (loadingPatients) {
-    return <p>Loading...</p>;
+    return <p className="muted">Loading...</p>;
   }
 
   if (patients.length === 0) {
     return (
       <div>
-        <Link to="/dashboard">Back to dashboard</Link>
+        {backLink}
         <h1>Log a seizure</h1>
-        <p>Status: {isOnline ? "Online" : "Offline"}</p>
-        <p>
-          You need a patient before you can log a seizure.{" "}
+        <div className="card">
+          <p>You need a patient before you can log a seizure.</p>
           <Link to="/patients">Add a patient</Link>
-        </p>
+        </div>
       </div>
     );
   }
 
   return (
     <div>
-      <Link to="/dashboard">Back to dashboard</Link>
+      {backLink}
       <h1>Log a seizure</h1>
-      <p>Status: {isOnline ? "Online" : "Offline"}</p>
 
-      <label htmlFor="patient">Patient</label>
-      <select id="patient" value={patientId} onChange={handlePatientChange}>
-        {patients.map((p) => (
-          <option key={p._id} value={p._id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+      <div className="field">
+        <label htmlFor="patient">Patient</label>
+        <select id="patient" value={patientId} onChange={handlePatientChange}>
+          {patients.map((p) => (
+            <option key={p._id} value={p._id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <form onSubmit={handleSubmit}>
         <label>
@@ -269,7 +310,10 @@ export default function Seizures() {
 
         <label>
           Possible triggers (separate with commas)
-          <input value={triggers} onChange={(e) => setTriggers(e.target.value)} />
+          <input
+            value={triggers}
+            onChange={(e) => setTriggers(e.target.value)}
+          />
         </label>
 
         <label>
@@ -282,35 +326,35 @@ export default function Seizures() {
         </label>
 
         <button type="submit">Save seizure</button>
+
+        {message && <Message type={message.type}>{message.text}</Message>}
       </form>
 
-      {message && <p>{message}</p>}
+      <h2>Your seizures</h2>
 
       {rejected.length > 0 && (
-        <p>
-          {rejected.length} seizure(s) saved on this device could not be sent.{" "}
-          <button type="button" onClick={clearRejected}>
+        <div className="alert-danger" role="alert">
+          <CircleAlert size={16} aria-hidden="true" />
+          <span>
+            {rejected.length} seizure(s) saved on this device could not be sent
+          </span>
+          <button type="button" className="link-button" onClick={clearRejected}>
             Remove them
           </button>
-        </p>
+        </div>
       )}
 
-      <h2>Your seizures</h2>
       {pending.length === 0 && serverSeizures.length === 0 ? (
-        <p>No seizures logged for this patient yet.</p>
+        <div className="card empty">
+          No seizures logged for this patient yet.
+        </div>
       ) : (
         <ul>
           {pending.map((s) => (
-            <li key={s.clientId}>
-              <strong>{new Date(s.startedAt).toLocaleString()}</strong>
-              {describe(s)} (waiting to sync)
-            </li>
+            <SeizureItem key={s.clientId} seizure={s} waiting />
           ))}
           {serverSeizures.map((s) => (
-            <li key={s._id}>
-              <strong>{new Date(s.startedAt).toLocaleString()}</strong>
-              {describe(s)}
-            </li>
+            <SeizureItem key={s._id} seizure={s} />
           ))}
         </ul>
       )}
