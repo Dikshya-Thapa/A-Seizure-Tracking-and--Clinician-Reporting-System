@@ -1,36 +1,34 @@
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { requestOtp, verifyOtp } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
+import Message from "../components/Message";
 
 export default function Login() {
-  const { user, login } = useAuth();
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const [step, setStep] = useState("email");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
-  const [step, setStep] = useState("email");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  // Already logged in
-  if (user) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  const errorText = (err) =>
-    err.response?.data?.message || "Something went wrong. Please try again.";
-
-  const handleRequest = async (e) => {
+  const handleSendOtp = async (e) => {
     e.preventDefault();
-    setError("");
-    setMessage("");
+    setMessage(null);
     setBusy(true);
     try {
-      const data = await requestOtp(email);
-      setMessage(data.message);
+      await requestOtp(email.trim());
       setStep("otp");
+      setMessage({ type: "success", text: "OTP sent to your email" });
     } catch (err) {
-      setError(errorText(err));
+      setMessage({
+        type: "error",
+        text:
+          err.response?.data?.message ||
+          "Could not send the code. Check your connection.",
+      });
     } finally {
       setBusy(false);
     }
@@ -38,72 +36,87 @@ export default function Login() {
 
   const handleVerify = async (e) => {
     e.preventDefault();
-    setError("");
-    setMessage("");
+    setMessage(null);
     setBusy(true);
     try {
-      const data = await verifyOtp(email, otp);
+      const data = await verifyOtp(email.trim(), otp.trim());
       login(data.token, data.user);
+      navigate("/dashboard", { replace: true });
     } catch (err) {
-      setError(errorText(err));
+      setMessage({
+        type: "error",
+        text:
+          err.response?.data?.message ||
+          "Could not verify the code. Check your connection.",
+      });
       setBusy(false);
     }
   };
 
+  const changeEmail = () => {
+    setStep("email");
+    setOtp("");
+    setMessage(null);
+  };
+
   return (
     <div>
-      <h1>Login</h1>
+      <h1>Log in</h1>
 
-      {step === "email" && (
-        <form onSubmit={handleRequest}>
+      {step === "email" ? (
+        <form onSubmit={handleSendOtp}>
           <label>
             Email
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
               required
             />
           </label>
+
           <button type="submit" disabled={busy}>
             {busy ? "Sending..." : "Send OTP"}
           </button>
-        </form>
-      )}
 
-      {step === "otp" && (
-        <form onSubmit={handleVerify}>
-          <p>Enter the 6-digit code sent to {email}</p>
-          <label>
-            OTP
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={otp}
-              onChange={(e) => setOtp(e.target.value)}
-              required
-            />
-          </label>
-          <button type="submit" disabled={busy}>
-            {busy ? "Verifying..." : "Verify"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setStep("email");
-              setOtp("");
-              setError("");
-              setMessage("");
-            }}
-          >
-            Change email
-          </button>
-        </form>
-      )}
+          <p className="muted">
+            We will send a 6-digit code to your email. No password needed.
+          </p>
 
-      {message && <p>{message}</p>}
-      {error && <p style={{ color: "red" }}>{error}</p>}
+          {message && <Message type={message.type}>{message.text}</Message>}
+        </form>
+      ) : (
+        <>
+          <p className="muted">
+            Enter the 6-digit code sent to <strong>{email}</strong>
+          </p>
+
+          <form onSubmit={handleVerify}>
+            <label>
+              OTP
+              <input
+                className="otp-input"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                required
+              />
+            </label>
+
+            <button type="submit" disabled={busy}>
+              {busy ? "Verifying..." : "Verify"}
+            </button>
+            <button type="button" onClick={changeEmail}>
+              Change email
+            </button>
+
+            {message && <Message type={message.type}>{message.text}</Message>}
+          </form>
+        </>
+      )}
     </div>
   );
 }
