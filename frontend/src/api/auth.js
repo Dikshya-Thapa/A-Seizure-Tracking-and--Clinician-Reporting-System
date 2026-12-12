@@ -1,9 +1,9 @@
-import api from "./client";
+import client from "./client";
 
-export const requestOtp = (email) =>
-  api.post("/auth/request-otp", { email }).then((res) => res.data);
+export const requestOtp = async (email) =>
+  (await client.post("/auth/request-otp", { email })).data;
 
-export const verifyOtp = (email, otp) =>
-  api.post("/auth/verify-otp", { email, otp }).then((res) => res.data);
+export const verifyOtp = async (email, otp) =>
+  (await client.post("/auth/verify-otp", { email, otp })).data;
 
-export const getMe = () => api.get("/auth/me").then((res) => res.data);
+export const getMe = async () => (await client.get("/auth/me")).data;

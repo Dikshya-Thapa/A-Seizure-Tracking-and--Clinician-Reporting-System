@@ -1,4 +1,4 @@
-import api from "./client";
+import client from "./client";
 
-export const updateProfile = (data) =>
-  api.patch("/users/profile", data).then((res) => res.data);
+export const updateProfile = async (data) =>
+  (await client.patch("/users/profile", data)).data;
