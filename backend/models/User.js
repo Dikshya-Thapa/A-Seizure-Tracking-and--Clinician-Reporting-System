@@ -15,6 +15,8 @@ const userSchema = new mongoose.Schema(
       enum: ["patient", "caregiver", "doctor", "admin"],
       default: "patient",
     },
+    // bcrypt hash only. Never returned by queries unless asked for with .select("+passwordHash")
+    passwordHash: { type: String, select: false },
     isVerified: { type: Boolean, default: false },
   },
   { timestamps: true }
