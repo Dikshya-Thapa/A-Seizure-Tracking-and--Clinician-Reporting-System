@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const Seizure = require("../models/Seizure");
 const CareRelationship = require("../models/CareRelationship");
 
-const { SEIZURE_TYPES } = Seizure;
+const { SEIZURE_TYPES, RECOVERY_STATES } = Seizure;
 
 // True when the user has accepted access to the patient
 const hasPatientAccess = async (userId, patientId) => {
@@ -16,7 +16,17 @@ const hasPatientAccess = async (userId, patientId) => {
 
 exports.createSeizure = async (req, res) => {
   try {
-    const { patient, type, startedAt, durationSeconds, triggers, notes, clientId } = req.body;
+    const {
+      patient,
+      type,
+      startedAt,
+      durationSeconds,
+      triggers,
+      notes,
+      recovery,
+      recoveryMinutes,
+      clientId,
+    } = req.body;
 
     if (!patient || !mongoose.isValidObjectId(patient)) {
       return res.status(400).json({ message: "A valid patient is required" });
@@ -47,6 +57,14 @@ exports.createSeizure = async (req, res) => {
       return res.status(400).json({ message: "Notes are too long" });
     }
 
+    if (recovery && !RECOVERY_STATES.includes(recovery)) {
+      return res.status(400).json({ message: "Invalid recovery value" });
+    }
+    const recoveryMins = recoveryMinutes === undefined ? undefined : Number(recoveryMinutes);
+    if (recoveryMins !== undefined && (!Number.isFinite(recoveryMins) || recoveryMins < 0)) {
+      return res.status(400).json({ message: "Invalid recovery minutes" });
+    }
+
     const cleanTriggers = Array.isArray(triggers)
       ? triggers.map((t) => String(t).trim()).filter(Boolean)
       : [];
@@ -68,6 +86,8 @@ exports.createSeizure = async (req, res) => {
         durationSeconds: Math.round(duration),
         triggers: cleanTriggers,
         notes,
+        recovery: recovery || undefined,
+        recoveryMinutes: recoveryMins,
         clientId,
       });
       return res.status(201).json({ seizure });
