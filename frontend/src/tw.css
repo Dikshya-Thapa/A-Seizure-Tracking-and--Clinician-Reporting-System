@@ -1,0 +1,98 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Neutralise the legacy global element styles (form, ul, li, headings) inside the new UI.
+   :where() keeps the specificity at zero so Tailwind utilities still win. */
+@layer base {
+  /* Tailwind's reset is off, so set border-box ourselves for the new UI */
+  :where(.ui), :where(.ui) *, :where(.ui) *::before, :where(.ui) *::after { box-sizing: border-box; }
+  :where(.ui) form { display: block; gap: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
+  :where(.ui) ul, :where(.ui) ol { display: block; gap: 0; margin: 0; padding: 0; list-style: none; }
+  :where(.ui) li { padding: 0; background: transparent; border: 0; border-radius: 0; }
+  :where(.ui) h1, :where(.ui) h2, :where(.ui) h3 { margin: 0; }
+}
+
+@layer components {
+  .ui-card { @apply rounded-xl border border-line bg-white p-5 shadow-card; }
+  .btn {
+    @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border-0 px-4 py-2.5 text-sm font-medium no-underline transition-colors
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2
+           disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-secondary { @apply btn border border-solid border-line bg-white text-ink hover:bg-brand-50; }
+  .btn-soft { @apply btn bg-brand-100 text-brand-700 hover:bg-brand-200; }
+  .btn-danger { @apply btn bg-danger-600 text-white hover:bg-danger-700; }
+  .input {
+    @apply box-border w-full rounded-lg border border-solid border-line bg-white px-3 py-2.5 text-sm placeholder:text-ink-muted
+           focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200;
+  }
+  .label { @apply mb-1.5 block text-sm font-medium text-ink; }
+  .hint { @apply mt-1 text-xs text-ink-muted; }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium; }
+  .badge-brand { @apply badge bg-brand-100 text-brand-700; }
+  .badge-success { @apply badge bg-success-50 text-success-600; }
+  .badge-danger { @apply badge bg-danger-100 text-danger-600; }
+}
+
+/* Your legacy CSS styles button[type="submit"] blue. These rules are one class stronger, so the new buttons keep their own colours. */
+.ui .btn-primary, .ui .btn-primary:hover:not(:disabled) { color: #fff; }
+.ui .btn-primary { background-color: theme('colors.brand.600'); border-color: transparent; }
+.ui .btn-primary:hover:not(:disabled) { background-color: theme('colors.brand.700'); }
+.ui .btn-danger, .ui .btn-danger:hover:not(:disabled) { color: #fff; }
+.ui .btn-danger { background-color: theme('colors.danger.600'); }
+.ui .btn-danger:hover:not(:disabled) { background-color: theme('colors.danger.700'); }
+
+/* Brand colours for native form controls */
+.ui input[type="checkbox"],
+.ui input[type="radio"],
+.ui progress {
+  accent-color: #6b4fa0;
+}
+
+/* Styled dropdown list (Chrome 135+). Older browsers keep the normal select. */
+@supports (appearance: base-select) {
+  .ui select,
+  .ui select::picker(select) {
+    appearance: base-select;
+  }
+
+  .ui select::picker-icon {
+    color: #6b4fa0;
+  }
+
+  .ui select::picker(select) {
+    margin-top: 4px;
+    padding: 4px;
+    border: 1px solid #e5e2ee;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 8px 24px rgba(40, 30, 70, 0.12);
+  }
+
+  .ui select option {
+    min-height: 0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+    color: #2b2640;
+  }
+
+  .ui select option:hover,
+  .ui select option:focus-visible {
+    background: #f3effa;
+    color: #4f3a7d;
+    outline: none;
+  }
+
+  .ui select option:checked {
+    background: #e6dcf5;
+    color: #4f3a7d;
+    font-weight: 500;
+  }
+
+  .ui select option::checkmark {
+    color: #6b4fa0;
+  }
+}
