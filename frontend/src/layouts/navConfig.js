@@ -1,4 +1,4 @@
-import { Home, PlusSquare, Pill, History, TrendingUp, FileText, Calendar, MessageSquare, BookOpen, User, LayoutDashboard, Users, Clock, HeartHandshake } from "lucide-react";
+import { Home, PlusSquare, Pill, History, TrendingUp, FileText, Calendar, MessageSquare, BookOpen, User, LayoutDashboard, Users, Clock, HeartHandshake, ShieldCheck } from "lucide-react";
 
 const PATIENT_NAV = [
   { to: "/app", label: "Home", icon: Home, end: true },
@@ -7,11 +7,11 @@ const PATIENT_NAV = [
   { to: "/app/history", label: "History", icon: History },
   { to: "/app/insights", label: "Patterns & Insights", icon: TrendingUp },
   { to: "/app/reports", label: "Reports", icon: FileText },
+  { to: "/app/care", label: "Care Circle", icon: HeartHandshake },
   { to: "/app/appointments", label: "Appointments", icon: Calendar },
   { to: "/app/messages", label: "Messages", icon: MessageSquare },
   { to: "/app/awareness", label: "Awareness", icon: BookOpen },
   { to: "/app/profile", label: "Profile", icon: User },
-  { to: "/app/care", label: "Care Circle", icon: HeartHandshake },
 ];
 const DOCTOR_NAV = [
   { to: "/doctor", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -22,4 +22,10 @@ const DOCTOR_NAV = [
   { to: "/doctor/messages", label: "Messages", icon: MessageSquare },
   { to: "/doctor/profile", label: "Profile", icon: User },
 ];
-export const navForRole = (role) => (role === "doctor" ? DOCTOR_NAV : PATIENT_NAV);
+const ADMIN_NAV = [
+  { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/admin/doctors", label: "Doctor Verification", icon: ShieldCheck },
+  { to: "/admin/users", label: "Users", icon: Users },
+  { to: "/admin/profile", label: "Profile", icon: User },
+];
+export const navForRole = (role) => (role === "doctor" ? DOCTOR_NAV : role === "admin" ? ADMIN_NAV : PATIENT_NAV);
