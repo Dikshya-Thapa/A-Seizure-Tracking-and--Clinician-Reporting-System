@@ -1,20 +1,36 @@
-import { readJson, writeJson, newId } from "../utils/localStore";
+import client from "./client";
 
-// Stored on this device for now. Keep these function names when the backend is ready.
-const key = (patientId) => `epibridge:messages:${patientId}`;
+// Same shape the page already uses. Messages from a doctor are "them", all others "me".
+const toMessage = (m) => ({
+  id: m._id,
+  from: m.sender?.role === "doctor" ? "them" : "me",
+  text: m.body,
+  at: m.createdAt,
+});
 
-export const getConversations = async (patientId) => readJson(key(patientId), []);
+const loadMessages = async (conversationId) => {
+  const { data } = await client.get(`/messages/conversations/${conversationId}/messages`);
+  return data.messages.map(toMessage);
+};
 
-export const startConversation = async (patientId, { with: to, text }) => {
-  const list = readJson(key(patientId), []);
-  const convo = { id: newId(), with: to, messages: [{ id: newId(), from: "me", text, at: new Date().toISOString() }] };
-  list.unshift(convo);
-  writeJson(key(patientId), list);
-  return convo;
+export const getConversations = async (patientId) => {
+  const { data } = await client.get("/messages/conversations", { params: { patient: patientId } });
+  return Promise.all(
+    data.conversations.map(async (c) => ({
+      id: c._id,
+      with: c.doctor?.name || "Doctor",
+      messages: await loadMessages(c._id),
+    }))
+  );
+};
+
+// with is the doctor's id (from getDoctors)
+export const startConversation = async (patientId, { with: doctor, text }) => {
+  const { data } = await client.post("/messages/conversations", { patient: patientId, doctor });
+  await client.post(`/messages/conversations/${data.conversation._id}/messages`, { body: text });
+  return { id: data.conversation._id, messages: await loadMessages(data.conversation._id) };
 };
 
 export const sendMessage = async (patientId, conversationId, text) => {
-  const list = readJson(key(patientId), []).map((c) =>
-    c.id === conversationId ? { ...c, messages: [...c.messages, { id: newId(), from: "me", text, at: new Date().toISOString() }] } : c);
-  writeJson(key(patientId), list);
+  await client.post(`/messages/conversations/${conversationId}/messages`, { body: text });
 };
