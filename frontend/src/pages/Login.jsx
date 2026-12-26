@@ -1,6 +1,7 @@
 ﻿import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { requestOtp, verifyOtp, loginWithPassword } from "../api/auth";
+import { homeFor } from "../utils/roleHome";
 import { useAuth } from "../context/AuthContext";
 import Message from "../components/Message";
 import PasswordInput from "../components/PasswordInput";
@@ -35,7 +36,7 @@ export default function Login() {
     try {
       const data = await loginWithPassword(email.trim(), password);
       login(data.token, data.user);
-      navigate("/app", { replace: true });
+      navigate(homeFor(data.user.role), { replace: true });
     } catch (err) {
       fail(err, "Could not log in. Check your details and connection.");
       setBusy(false);
@@ -64,7 +65,7 @@ export default function Login() {
     try {
       const data = await verifyOtp(email.trim(), otp.trim());
       login(data.token, data.user);
-      navigate("/app", { replace: true });
+      navigate(homeFor(data.user.role), { replace: true });
     } catch (err) {
       fail(err, "Could not verify the code. Check your connection.");
       setBusy(false);
@@ -97,7 +98,7 @@ export default function Login() {
             <div>
               <label className="label" htmlFor="password">Password</label>
               <PasswordInput id="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                              <p className="mb-0 mt-2 text-right text-sm"><Link to="/forgot-password" className="font-medium text-brand-700">Forgot password?</Link></p>
+              <p className="mb-0 mt-2 text-right text-sm"><Link to="/forgot-password" className="font-medium text-brand-700">Forgot password?</Link></p>
             </div>
             <button type="submit" className="btn-primary w-full" disabled={busy}>{busy ? "Logging in..." : "Log in"}</button>
             {message && <Message type={message.type}>{message.text}</Message>}
