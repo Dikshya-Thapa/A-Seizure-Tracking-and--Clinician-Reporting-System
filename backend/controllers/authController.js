@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const Otp = require("../models/Otp");
 const User = require("../models/User");
 const sendEmail = require("../utils/sendEmail");
+const { otpEmail } = require("../utils/emailTemplates");
 
 const OTP_EXPIRY_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
@@ -78,11 +79,7 @@ const requestOtp = async (req, res) => {
       expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
     });
 
-    await sendEmail({
-      to: email,
-      subject: "Your EpiBridge verification code",
-      text: `Your EpiBridge verification code is ${otp}. It expires in ${OTP_EXPIRY_MINUTES} minutes.`,
-    });
+    await sendEmail({ to: email, ...otpEmail({ otp, minutes: OTP_EXPIRY_MINUTES }) });
 
     res.json({ message: "OTP sent to your email" });
   } catch (err) {
