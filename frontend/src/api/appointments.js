@@ -1,21 +1,35 @@
-import { readJson, writeJson, newId } from "../utils/localStore";
+import client from "./client";
 
-// Stored on this device for now. Keep these function names when the backend is ready.
-const key = (patientId) => `epibridge:appointments:${patientId}`;
+// Same shape the page already uses. "requested" and "confirmed" both show as "booked".
+const toAppointment = (a) => ({
+  id: a._id,
+  doctor: a.doctor?.name || "Doctor",
+  doctorId: a.doctor?._id,
+  type: a.mode, // "video" | "in_person"
+  startsAt: a.startsAt,
+  reason: a.reason,
+  status: ["requested", "confirmed"].includes(a.status) ? "booked" : a.status,
+  confirmed: a.status === "confirmed",
+  room: a.videoRoom || null,
+});
 
-export const getAppointments = async (patientId) => readJson(key(patientId), []);
-
-export const createAppointment = async (patientId, { doctor, type, startsAt, reason }) => {
-  const list = readJson(key(patientId), []);
-  const item = {
-    id: newId(), doctor, type, startsAt, reason, status: "booked",
-    // A long random room name cannot be guessed, so only people with the link can join
-    room: type === "video" ? `EpiBridge-${newId().replace(/-/g, "")}` : null,
-  };
-  list.push(item);
-  writeJson(key(patientId), list);
-  return item;
+export const getAppointments = async (patientId) => {
+  const { data } = await client.get("/appointments", { params: { patient: patientId } });
+  return data.appointments.map(toAppointment);
 };
 
-export const cancelAppointment = async (patientId, id) =>
-  writeJson(key(patientId), readJson(key(patientId), []).map((a) => (a.id === id ? { ...a, status: "cancelled" } : a)));
+// doctor is the doctor's id (from getDoctors)
+export const createAppointment = async (patientId, { doctor, type, startsAt, reason }) => {
+  const { data } = await client.post("/appointments", {
+    patient: patientId,
+    doctor,
+    mode: type === "video" ? "video" : "in_person",
+    startsAt,
+    reason,
+  });
+  return toAppointment(data.appointment);
+};
+
+export const cancelAppointment = async (patientId, id) => {
+  await client.patch(`/appointments/${id}/status`, { status: "cancelled" });
+};
