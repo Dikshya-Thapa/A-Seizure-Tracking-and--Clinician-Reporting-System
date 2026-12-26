@@ -6,11 +6,12 @@ import { useCurrentUser } from "../hooks/useCurrentUser";
 import { useAuth } from "../context/AuthContext";
 import { usePatientData } from "../hooks/usePatientData";
 import { navForRole } from "./navConfig";
+import { homeFor } from "../utils/roleHome";
 
 function Sidebar({ role, onNavigate }) {
   return (
     <div className="flex h-full flex-col bg-white p-4">
-      <div className="mb-6 px-2"><Logo to={role === "doctor" ? "/doctor" : "/app"} /></div>
+      <div className="mb-6 px-2"><Logo to={homeFor(role)} /></div>
       <nav className="flex-1 space-y-1 overflow-y-auto" aria-label="Main">
         {navForRole(role).map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} onClick={onNavigate}
@@ -20,7 +21,8 @@ function Sidebar({ role, onNavigate }) {
           </NavLink>
         ))}
       </nav>
-      {role !== "doctor" && (
+
+      {(role === "patient" || role === "caregiver") && (
         <Link to="/app/emergency" className="mt-3 flex items-center gap-3 rounded-lg bg-danger-50 px-3 py-2.5 text-sm font-medium text-danger-600 no-underline hover:bg-danger-100">
           <Asterisk size={16} /> Emergency
         </Link>
