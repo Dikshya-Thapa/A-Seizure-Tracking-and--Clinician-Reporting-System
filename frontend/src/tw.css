@@ -96,3 +96,14 @@
     color: #6b4fa0;
   }
 }
+
+/* Checkboxes and radios: keep them small. The legacy input styles make them full width. */
+.ui input[type="checkbox"],
+.ui input[type="radio"] {
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: theme('colors.brand.600');
+}
