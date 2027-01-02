@@ -12,7 +12,7 @@ const STEPS = ["Account", "Role", "Consent", "Verify"];
 const ROLES = [
   { id: "patient", label: "Patient", text: "I track my own seizures", icon: User },
   { id: "caregiver", label: "Caregiver", text: "I support someone else", icon: Heart },
-  { id: "doctor", label: "Doctor", text: "Doctor accounts are verified by an administrator", icon: Stethoscope, disabled: true },
+  { id: "doctor", label: "Doctor", text: "I apply for a doctor account. An administrator verifies my documents", icon: Stethoscope },
 ];
 
 const rules = (pw) => [
@@ -35,7 +35,7 @@ export default function Register() {
   const pwRules = rules(f.password);
   const canNext = [
     f.name.trim() && /\S+@\S+\.\S+/.test(f.email) && pwRules.every((r) => r.ok) && f.password === f.confirm,
-    f.role === "patient" || f.role === "caregiver",
+    f.role === "patient" || f.role === "caregiver" || f.role === "doctor",
     f.consent,
     otp.trim().length === 6,
   ][step];
@@ -50,9 +50,15 @@ export default function Register() {
 
     if (step === 2) {
       // Create the account, then email a code to confirm the address.
+      // A doctor starts as a patient account and becomes a doctor after an administrator approves the application.
       setBusy(true);
       try {
-        await registerUser({ name: f.name.trim(), email: f.email.trim(), password: f.password, role: f.role });
+        await registerUser({
+          name: f.name.trim(),
+          email: f.email.trim(),
+          password: f.password,
+          role: f.role === "doctor" ? "patient" : f.role,
+        });
         await requestOtp(f.email.trim());
         setStep(3);
         setMessage({ type: "success", text: `A 6-digit code was sent to ${f.email.trim()}` });
@@ -69,7 +75,7 @@ export default function Register() {
       // fromRegister tells the backend to keep the password set during registration
       const data = await verifyOtp(f.email.trim(), otp.trim(), { fromRegister: true });
       login(data.token, data.user);
-      navigate("/app", { replace: true });
+      navigate(f.role === "doctor" ? "/app/apply-doctor" : "/app", { replace: true });
     } catch (err) {
       fail(err, "That code is not valid.");
       setBusy(false);
@@ -131,6 +137,11 @@ export default function Register() {
                 <span><span className="block text-sm font-medium">{l}</span><span className="text-xs text-ink-muted">{text}</span></span>
               </label>
             ))}
+            {f.role === "doctor" && (
+              <p className="m-0 text-xs text-ink-muted">
+                After you verify your email you will upload your registration certificate, degree and ID. You get access to the doctor portal once an administrator approves them.
+              </p>
+            )}
           </div>
         )}
 
