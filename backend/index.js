@@ -9,6 +9,7 @@ const patientRoutes = require("./routes/patientRoutes");
 const medicationRoutes = require("./routes/medicationRoutes");
 const appointmentRoutes = require("./routes/appointmentRoutes");
 const messageRoutes = require("./routes/messageRoutes");
+const doctorApplicationRoutes = require("./routes/doctorApplicationRoutes");
 
 const app = express();
 app.use(cors());
@@ -22,6 +23,7 @@ app.use("/api/patients", patientRoutes);
 app.use("/api/medications", medicationRoutes);
 app.use("/api/appointments", appointmentRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/doctor-applications", doctorApplicationRoutes);
 
 const PORT = process.env.PORT || 5000;
 
