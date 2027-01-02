@@ -24,6 +24,7 @@ import Appointments from "./pages/Appointments";
 import Messages from "./pages/Messages";
 import Awareness from "./pages/Awareness";
 import Profile from "./pages/Profile";
+import ApplyDoctor from "./pages/ApplyDoctor";
 
 import DoctorDashboard from "./pages/doctor/DoctorDashboard";
 import DoctorPatients from "./pages/doctor/DoctorPatients";
@@ -88,6 +89,7 @@ export default function App() {
         <Route path="messages" element={<Messages />} />
         <Route path="awareness" element={<Awareness />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="apply-doctor" element={<ApplyDoctor />} />
       </Route>
 
       {/* Doctor portal */}
